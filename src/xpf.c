@@ -85,6 +85,16 @@ bool xpf_supported_16down(void)
 	return strcmp(gXPF.darwinVersion, "23.0.0") < 0;
 }
 
+bool xpf_supported_27_2_up(void)
+{
+	return strcmp(gXPF.darwinVersion, "27.2.0") >= 0;
+}
+
+bool xpf_supported_27_2_down(void)
+{
+	return strcmp(gXPF.darwinVersion, "27.2.0") < 0;
+}
+
 // iOS 15.x and 16.x
 bool xpf_supported_1516(void)
 {
@@ -116,16 +126,29 @@ bool xpf_trigon_supported(void)
 	return gXPF.kernelIsArm64e && xpf_supported_15up() && xpf_supported_16down();
 }
 
-XPFSet gBaseSet = {
+XPFSet gBaseSet_27_2_Down = {
 	.name="base",
-	.supported=xpf_supported_always,
+	.supported=xpf_supported_27_2_down,
 	.metrics={
 		"kernelConstant.kernel_el",
 		"kernelSymbol.allproc",
 		"kernelSymbol.kalloc_data_external",
 		"kernelSymbol.kfree_data_external",
 		NULL
-	}
+	},
+};
+
+XPFSet gBaseSet_27_2_Up = {
+	.name="base",
+	.supported=xpf_supported_27_2_up,
+	.metrics={
+		"kernelConstant.kernel_el",
+		"kernelSymbol.allproc",
+		"kernelSymbol.kalloc_data_external",
+		"kernelSymbol.kfree_data_external",
+		"kernelSymbol.pid_hash",
+		NULL
+	},
 };
 
 XPFSet gTranslationSet = {
@@ -400,7 +423,8 @@ XPFSet gIOSurfaceSet = {
 };
 
 XPFSet *gSets[] = {
-	&gBaseSet,
+	&gBaseSet_27_2_Down,
+	&gBaseSet_27_2_Up,
 	&gTranslationSet,
 	&gTranslationSPTMSet,
 	&gSandboxSet,
@@ -785,7 +809,8 @@ xpc_object_t xpf_construct_offset_dictionary(const char *sets[])
 	xpc_object_t offsetDictionary = xpc_dictionary_create_empty();
 
 	if (!gXPF.ignoreBaseSet) {
-		if (xpf_offset_dictionary_add_set(offsetDictionary, &gBaseSet) != 0) return NULL;
+		XPFSet *baseSet = xpf_find_set("base", NULL);
+		if (xpf_offset_dictionary_add_set(offsetDictionary, baseSet) != 0) return NULL;
 	}
 
 	uint32_t setCount = (sizeof(gSets)/sizeof(XPFSet*));

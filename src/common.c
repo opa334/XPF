@@ -1598,6 +1598,44 @@ static uint64_t xpf_find_task_security_config(void)
 	return imm;
 }
 
+static uint64_t xpf_find_pid_hash(void)
+{
+	PFStringMetric *stringMetric = pfmetric_string_init("waitcoll");
+	__block uint64_t stringAddr = 0;
+	pfmetric_run(gXPF.kernelStringSection, stringMetric, ^(uint64_t vmaddr, bool *stop){
+		stringAddr = vmaddr;
+		*stop = true;
+	});
+	pfmetric_free(stringMetric);
+	XPF_ASSERT(stringAddr);
+
+	PFXrefMetric *xrefMetric = pfmetric_xref_init(stringAddr, XREF_TYPE_MASK_REFERENCE);
+	__block uint64_t xrefAddr = 0;
+
+	uint32_t movInst = 0, movMask = 0;
+	arm64_gen_mov_imm('k', ARM64_REG_ANY, OPT_UINT64(0x846c), OPT_UINT64(16), &movInst, &movMask);
+
+	pfmetric_run(gXPF.kernelTextSection, xrefMetric, ^(uint64_t vmaddr, bool *stop){
+		if (pfsec_find_prev_inst(gXPF.kernelTextSection, vmaddr, 20, movInst, movMask) != 0) {
+			*stop = true;
+			xrefAddr = vmaddr;
+			return;
+		}
+	});
+	pfmetric_free(xrefMetric);
+	XPF_ASSERT(xrefAddr != 0);
+
+	uint32_t lsrInst = 0xD370FC00, lsrMask = 0xFFFFFC00;
+	uint64_t lsrAddr = pfsec_find_next_inst(gXPF.kernelTextSection, xrefAddr, 20, lsrInst, lsrMask);
+	XPF_ASSERT(lsrAddr != 0);
+
+	uint32_t ldrInst = 0, ldrMask = 0;
+	uint64_t ldrAddr = pfsec_find_prev_inst(gXPF.kernelTextSection, lsrAddr, 5, ldrInst, ldrMask);
+	XPF_ASSERT(ldrAddr != 0);
+
+	return pfsec_arm64_resolve_adrp_ldr_str_add_reference_auto(gXPF.kernelTextSection, ldrAddr);
+}
+
 void xpf_common_init(void)
 {
 	xpf_item_register("kernelSymbol.start_first_cpu", xpf_find_start_first_cpu, NULL);
@@ -1645,6 +1683,7 @@ void xpf_common_init(void)
 
 	xpf_item_register("kernelSymbol.proc_apply_sandbox", xpf_find_proc_apply_sandbox, NULL);
 	xpf_item_register("kernelSymbol.mac_label_set", xpf_find_mac_label_set, NULL);
+	xpf_item_register("kernelSymbol.pid_hash", xpf_find_pid_hash, NULL);
 
 	xpf_item_register("kernelSymbol.proc_get_syscall_filter_mask_size", xpf_find_proc_get_syscall_filter_mask_size, NULL);
 	xpf_item_register("kernelConstant.nsysent", xpf_find_nsysent, NULL);
