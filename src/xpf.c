@@ -79,6 +79,17 @@ bool xpf_supported_16up(void)
 	return strcmp(gXPF.darwinVersion, "22.0.0") >= 0;
 }
 
+// iOS 16.4 and above
+bool xpf_supported_16_4_up(void)
+{
+	return strcmp(gXPF.darwinVersion, "22.4.0") >= 0;
+}
+
+bool xpf_supported_16_3_down(void)
+{
+	return strcmp(gXPF.darwinVersion, "22.4.0") < 0;
+}
+
 // iOS 16 and below
 bool xpf_supported_16down(void)
 {
@@ -126,9 +137,9 @@ bool xpf_trigon_supported(void)
 	return gXPF.kernelIsArm64e && xpf_supported_15up() && xpf_supported_16down();
 }
 
-XPFSet gBaseSet_27_2_Down = {
+XPFSet gBaseSet_16_3_Down = {
 	.name="base",
-	.supported=xpf_supported_27_2_down,
+	.supported=xpf_supported_16_3_down,
 	.metrics={
 		"kernelConstant.kernel_el",
 		"kernelSymbol.allproc",
@@ -138,9 +149,9 @@ XPFSet gBaseSet_27_2_Down = {
 	},
 };
 
-XPFSet gBaseSet_27_2_Up = {
+XPFSet gBaseSet_16_4_Up = {
 	.name="base",
-	.supported=xpf_supported_27_2_up,
+	.supported=xpf_supported_16_4_up,
 	.metrics={
 		"kernelConstant.kernel_el",
 		"kernelSymbol.allproc",
@@ -423,8 +434,8 @@ XPFSet gIOSurfaceSet = {
 };
 
 XPFSet *gSets[] = {
-	&gBaseSet_27_2_Down,
-	&gBaseSet_27_2_Up,
+	&gBaseSet_16_3_Down,
+	&gBaseSet_16_4_Up,
 	&gTranslationSet,
 	&gTranslationSPTMSet,
 	&gSandboxSet,
